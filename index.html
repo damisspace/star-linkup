@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarLinkup — Celebrity Bookings</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; background: #0f1115; color: #f3f4f6; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+    a { color: #93c5fd; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+    .card { background: #181b22; border: 1px solid #2a2f3a; border-radius: 10px; padding: 1rem; }
+    .card img { width: 100%; height: 180px; object-fit: cover; border-radius: 6px; background: #222630; }
+    button { background: #2563eb; color: #fff; border: 0; padding: 0.6rem 1rem; border-radius: 6px; cursor: pointer; }
+    form { display: grid; gap: 0.75rem; max-width: 480px; margin-top: 2rem; background: #181b22; padding: 1.25rem; border-radius: 10px; }
+    input, select, textarea { padding: 0.6rem; border-radius: 6px; border: 1px solid #374151; background: #0f1115; color: #fff; }
+    .msg { margin-top: 0.5rem; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>StarLinkup</h1>
+    <nav><a href="admin.html">Admin Dashboard</a></nav>
+  </header>
+
+  <h2>Featured &amp; Active Celebrities</h2>
+  <div id="celeb-grid" class="grid">Loading...</div>
+
+  <h2>Book an Interaction</h2>
+  <form id="booking-form">
+    <label>
+      Celebrity
+      <select id="celeb-select" required></select>
+    </label>
+    <label>
+      Interaction Tier
+      <select id="tier-select" required></select>
+    </label>
+    <label>
+      Payment Method
+      <select id="payment-select" required></select>
+    </label>
+    <label>
+      Your Name
+      <input id="fan-name" type="text" required />
+    </label>
+    <label>
+      Your Email
+      <input id="fan-email" type="email" required />
+    </label>
+    <label>
+      Notes / Request
+      <textarea id="notes" rows="3"></textarea>
+    </label>
+    <button type="submit">Submit Booking</button>
+    <div id="booking-msg" class="msg"></div>
+  </form>
+
+  <script>
+    const SUPABASE_URL = "https://qkmqreiicsuyfaoznloi.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_7wRyE3Se_qPSld23NqKKMg_wgQfBmpT";
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    async function loadData() {
+      const [{ data: celebs, error: cErr }, { data: tiers }, { data: payments }] = await Promise.all([
+        sb.from("celebrities").select("*").eq("active", true).order("featured", { ascending: false }),
+        sb.from("interactions").select("*").eq("active", true),
+        sb.from("payment_methods").select("*").eq("enabled", true)
+      ]);
+
+      const grid = document.getElementById("celeb-grid");
+      if (cErr) {
+        grid.textContent = "Could not load celebrities: " + cErr.message;
+        return;
+      }
+
+      grid.innerHTML = (celebs || []).map(c => `
+        <div class="card">
+          ${c.avatar_url ? `<img src="${c.avatar_url}" alt="${c.name}" />` : ""}
+          <h3>${c.name}</h3>
+          <p>${c.category}</p>
+          <p>${c.bio || ""}</p>
+        </div>
+      `).join("") || "<p>No active celebrities yet.</p>";
+
+      document.getElementById("celeb-select").innerHTML =
+        (celebs || []).map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+
+      document.getElementById("tier-select").innerHTML =
+        (tiers || []).map(t => `<option value="${t.id}">${t.label} ($${(t.base_price_cents / 100).toFixed(2)})</option>`).join("");
+
+      document.getElementById("payment-select").innerHTML =
+        (payments || []).map(p => `<option value="${p.id}">${p.label}</option>`).join("");
+    }
+
+    document.getElementById("booking-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("booking-msg");
+      msg.textContent = "Submitting...";
+
+      const payload = {
+        celebrity_id: document.getElementById("celeb-select").value,
+        interaction_id: document.getElementById("tier-select").value,
+        payment_method_id: document.getElementById("payment-select").value,
+        fan_name: document.getElementById("fan-name").value.trim(),
+        fan_email: document.getElementById("fan-email").value.trim(),
+        notes: document.getElementById("notes").value.trim(),
+        status: "pending_verification"
+      };
+
+      const { error } = await sb.from("bookings").insert(payload);
+      if (error) {
+        msg.textContent = "Error: " + error.message;
+      } else {
+        msg.textContent = "Booking submitted! Pending verification.";
+        e.target.reset();
+      }
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
