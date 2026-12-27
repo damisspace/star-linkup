@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarLinkup — Admin Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 980px; margin: 2rem auto; padding: 0 1rem; background: #0f1115; color: #f3f4f6; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+    a { color: #93c5fd; }
+    .panel { background: #181b22; border: 1px solid #2a2f3a; border-radius: 10px; padding: 1.25rem; margin-bottom: 1.5rem; }
+    .grid { display: grid; gap: 0.75rem; max-width: 520px; }
+    input, select, textarea { padding: 0.6rem; border-radius: 6px; border: 1px solid #374151; background: #0f1115; color: #fff; }
+    button { background: #2563eb; color: #fff; border: 0; padding: 0.6rem 1rem; border-radius: 6px; cursor: pointer; }
+    button.secondary { background: #374151; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 0.6rem; border-bottom: 1px solid #2a2f3a; vertical-align: top; }
+    .hidden { display: none; }
+    .msg { margin-top: 0.5rem; font-size: 0.92rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>StarLinkup Admin</h1>
+    <nav><a href="index.html">View Public Site</a></nav>
+  </header>
+
+  <section id="auth-panel" class="panel">
+    <h2>Admin Sign In</h2>
+    <form id="login-form" class="grid">
+      <input id="email" type="email" placeholder="Admin email" required />
+      <input id="password" type="password" placeholder="Password" required />
+      <button type="submit">Sign In</button>
+      <div id="auth-msg" class="msg"></div>
+    </form>
+  </section>
+
+  <main id="app-panel" class="hidden">
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span id="admin-status">Signed in</span>
+        <button id="logout-btn" class="secondary" type="button">Sign Out</button>
+      </div>
+    </div>
+
+    <section class="panel">
+      <h2>Add Celebrity</h2>
+      <form id="celeb-form" class="grid">
+        <input id="celeb-name" type="text" placeholder="Celebrity name" required />
+        <input id="celeb-category" type="text" placeholder="Category (e.g., Musician, Actor)" required />
+        <textarea id="celeb-bio" rows="2" placeholder="Short bio"></textarea>
+        <label>
+          Avatar Photo
+          <input id="celeb-avatar" type="file" accept="image/*" />
+        </label>
+        <label><input id="celeb-featured" type="checkbox" /> Featured</label>
+        <button type="submit">Save Celebrity</button>
+        <div id="celeb-msg" class="msg"></div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Celebrities</h2>
+      <table>
+        <thead>
+          <tr><th>Name</th><th>Category</th><th>Featured</th><th>Active</th><th>Action</th></tr>
+        </thead>
+        <tbody id="celebs-body"></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h2>Bookings</h2>
+      <table>
+        <thead>
+          <tr><th>Fan</th><th>Email</th><th>Status</th><th>Notes</th><th>Update</th></tr>
+        </thead>
+        <tbody id="bookings-body"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://qkmqreiicsuyfaoznloi.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_7wRyE3Se_qPSld23NqKKMg_wgQfBmpT";
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const authPanel = document.getElementById("auth-panel");
+    const appPanel = document.getElementById("app-panel");
+
+    async function checkAdminAccess(user) {
+      if (!user) {
+        authPanel.classList.remove("hidden");
+        appPanel.classList.add("hidden");
+        return;
+      }
+
+      const { data: adminRow, error } = await sb
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (error || !adminRow) {
+        document.getElementById("auth-msg").textContent = "This account is not listed in admin_users.";
+        await sb.auth.signOut();
+        return;
+      }
+
+      authPanel.classList.add("hidden");
+      appPanel.classList.remove("hidden");
+      document.getElementById("admin-status").textContent = "Signed in as " + user.email;
+      await Promise.all([loadCelebrities(), loadBookings()]);
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("auth-msg");
+      msg.textContent = "Signing in...";
+      const { data, error } = await sb.auth.signInWithPassword({
+        email: document.getElementById("email").value.trim(),
+        password: document.getElementById("password").value
+      });
+      if (error) {
+        msg.textContent = "Sign-in failed: " + error.message;
+        return;
+      }
+      msg.textContent = "";
+      await checkAdminAccess(data.user);
+    });
+
+    document.getElementById("logout-btn").addEventListener("click", async () => {
+      await sb.auth.signOut();
+      checkAdminAccess(null);
+    });
+
+    async function uploadAvatar(file) {
+      if (!file) return null;
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+      const { error } = await sb.storage.from("celebrity-avatars").upload(path, file, { upsert: false });
+      if (error) throw error;
+      const { data } = sb.storage.from("celebrity-avatars").getPublicUrl(path);
+      return data.publicUrl;
+    }
+
+    document.getElementById("celeb-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("celeb-msg");
+      msg.textContent = "Saving...";
+      try {
+        const file = document.getElementById("celeb-avatar").files[0];
+        const avatarUrl = await uploadAvatar(file);
+        const { error } = await sb.from("celebrities").insert({
+          name: document.getElementById("celeb-name").value.trim(),
+          category: document.getElementById("celeb-category").value.trim(),
+          bio: document.getElementById("celeb-bio").value.trim(),
+          avatar_url: avatarUrl,
+          featured: document.getElementById("celeb-featured").checked,
+          active: true
+        });
+        if (error) throw error;
+        msg.textContent = "Celebrity saved.";
+        e.target.reset();
+        await loadCelebrities();
+      } catch (err) {
+        msg.textContent = "Error: " + err.message;
+      }
+    });
+
+    async function loadCelebrities() {
+      const { data, error } = await sb.from("celebrities").select("*").order("created_at", { ascending: false });
+      const body = document.getElementById("celebs-body");
+      if (error) {
+        body.innerHTML = `<tr><td colspan="5">${error.message}</td></tr>`;
+        return;
+      }
+      body.innerHTML = (data || []).map(c => `
+        <tr>
+          <td>${c.name}</td>
+          <td>${c.category}</td>
+          <td>${c.featured ? "Yes" : "No"}</td>
+          <td>${c.active ? "Yes" : "No"}</td>
+          <td><button type="button" class="secondary" onclick="toggleActive('${c.id}', ${!c.active})">${c.active ? "Disable" : "Enable"}</button></td>
+        </tr>
+      `).join("");
+    }
+
+    window.toggleActive = async function(id, nextActive) {
+      await sb.from("celebrities").update({ active: nextActive }).eq("id", id);
+      await loadCelebrities();
+    };
+
+    async function loadBookings() {
+      const { data, error } = await sb.from("bookings").select("*").order("created_at", { ascending: false });
+      const body = document.getElementById("bookings-body");
+      if (error) {
+        body.innerHTML = `<tr><td colspan="5">${error.message}</td></tr>`;
+        return;
+      }
+      body.innerHTML = (data || []).map(b => `
+        <tr>
+          <td>${b.fan_name}</td>
+          <td>${b.fan_email}</td>
+          <td>${b.status}</td>
+          <td>${b.notes || ""}</td>
+          <td>
+            <select onchange="updateBookingStatus('${b.id}', this.value)">
+              <option value="pending_verification" ${b.status === "pending_verification" ? "selected" : ""}>pending_verification</option>
+              <option value="confirmed" ${b.status === "confirmed" ? "selected" : ""}>confirmed</option>
+              <option value="completed" ${b.status === "completed" ? "selected" : ""}>completed</option>
+              <option value="cancelled" ${b.status === "cancelled" ? "selected" : ""}>cancelled</option>
+            </select>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    window.updateBookingStatus = async function(id, status) {
+      await sb.from("bookings").update({ status }).eq("id", id);
+      await loadBookings();
+    };
+
+    sb.auth.getSession().then(({ data }) => checkAdminAccess(data.session?.user || null));
+  </script>
+</body>
+</html>
