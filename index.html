@@ -6,99 +6,336 @@
   <title>StarLinkup — Celebrity Bookings</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; background: #0f1115; color: #f3f4f6; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
-    a { color: #93c5fd; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
-    .card { background: #181b22; border: 1px solid #2a2f3a; border-radius: 10px; padding: 1rem; }
-    .card img { width: 100%; height: 180px; object-fit: cover; border-radius: 6px; background: #222630; }
-    button { background: #2563eb; color: #fff; border: 0; padding: 0.6rem 1rem; border-radius: 6px; cursor: pointer; }
-    form { display: grid; gap: 0.75rem; max-width: 480px; margin-top: 2rem; background: #181b22; padding: 1.25rem; border-radius: 10px; }
-    input, select, textarea { padding: 0.6rem; border-radius: 6px; border: 1px solid #374151; background: #0f1115; color: #fff; }
-    .msg { margin-top: 0.5rem; font-size: 0.95rem; }
+    :root {
+      --bg: #f4f8ff;
+      --surface: #ffffff;
+      --surface-soft: #eef5ff;
+      --border: #dbeafe;
+      --text: #0f172a;
+      --muted: #475569;
+      --blue: #1d4ed8;
+      --blue-dark: #1e40af;
+      --blue-pill: #dbeafe;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: linear-gradient(180deg, #eff6ff 0%, var(--bg) 320px);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .topbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 1rem 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--blue-dark);
+      text-decoration: none;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--blue);
+      box-shadow: 0 0 0 4px var(--blue-pill);
+    }
+
+    .nav-link {
+      color: var(--blue);
+      text-decoration: none;
+      font-weight: 600;
+      padding: 0.5rem 0.9rem;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+
+    .nav-link:hover { background: var(--blue-pill); }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 3.5rem;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 55%, #0284c7 100%);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 2.25rem 1.75rem;
+      margin-bottom: 2.25rem;
+      box-shadow: 0 14px 34px rgba(29, 78, 216, 0.18);
+    }
+
+    .hero h1 {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.75rem, 4vw, 2.5rem);
+      line-height: 1.15;
+    }
+
+    .hero p {
+      margin: 0;
+      color: #dbeafe;
+      max-width: 600px;
+      font-size: 1rem;
+    }
+
+    h2 {
+      margin: 0 0 1rem;
+      font-size: 1.35rem;
+      color: var(--blue-dark);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 1.1rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.15rem;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .avatar {
+      width: 100%;
+      height: 175px;
+      object-fit: cover;
+      border-radius: 12px;
+      background: var(--surface-soft);
+    }
+
+    .badge {
+      align-self: flex-start;
+      background: var(--blue-pill);
+      color: var(--blue-dark);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.22rem 0.65rem;
+      border-radius: 999px;
+    }
+
+    .name {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .bio {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .booking-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 1.75rem;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05);
+      max-width: 640px;
+    }
+
+    .form-grid {
+      display: grid;
+      gap: 0.95rem;
+    }
+
+    label {
+      display: grid;
+      gap: 0.35rem;
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--text);
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 0.72rem 0.85rem;
+      border-radius: 10px;
+      border: 1px solid #bfdbfe;
+      background: #f8fbff;
+      color: var(--text);
+      font-size: 0.96rem;
+      font-family: inherit;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--blue);
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    button {
+      background: var(--blue);
+      color: #ffffff;
+      border: 0;
+      border-radius: 12px;
+      padding: 0.85rem 1.2rem;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover { background: var(--blue-dark); }
+
+    .status-msg {
+      margin-top: 0.75rem;
+      font-weight: 600;
+      color: var(--blue-dark);
+    }
+
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed #93c5fd;
+      border-radius: 16px;
+      padding: 1.5rem;
+      text-align: center;
+      color: var(--muted);
+      margin-bottom: 2.25rem;
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>StarLinkup</h1>
-    <nav><a href="admin.html">Admin Dashboard</a></nav>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./">
+        <span class="brand-dot"></span>
+        StarLinkup
+      </a>
+      <a class="nav-link" href="admin.html">Admin Dashboard</a>
+    </div>
   </header>
 
-  <h2>Featured &amp; Active Celebrities</h2>
-  <div id="celeb-grid" class="grid">Loading...</div>
+  <main class="container">
+    <section class="hero">
+      <h1>Book Direct Moments With Your Favorite Stars</h1>
+      <p>Browse active talent, choose an interaction tier, and submit a booking request in seconds.</p>
+    </section>
 
-  <h2>Book an Interaction</h2>
-  <form id="booking-form">
-    <label>
-      Celebrity
-      <select id="celeb-select" required></select>
-    </label>
-    <label>
-      Interaction Tier
-      <select id="tier-select" required></select>
-    </label>
-    <label>
-      Payment Method
-      <select id="payment-select" required></select>
-    </label>
-    <label>
-      Your Name
-      <input id="fan-name" type="text" required />
-    </label>
-    <label>
-      Your Email
-      <input id="fan-email" type="email" required />
-    </label>
-    <label>
-      Notes / Request
-      <textarea id="notes" rows="3"></textarea>
-    </label>
-    <button type="submit">Submit Booking</button>
-    <div id="booking-msg" class="msg"></div>
-  </form>
+    <section>
+      <h2>Featured &amp; Active Celebrities</h2>
+      <div id="celebs-grid" class="grid"></div>
+    </section>
+
+    <section class="booking-card">
+      <h2>Book an Interaction</h2>
+      <form id="booking-form" class="form-grid">
+        <label>
+          Celebrity
+          <select id="celeb-select" required></select>
+        </label>
+        <label>
+          Interaction Tier
+          <select id="tier-select" required></select>
+        </label>
+        <label>
+          Payment Method
+          <select id="payment-select" required></select>
+        </label>
+        <label>
+          Your Name
+          <input id="fan-name" type="text" placeholder="Jane Doe" required />
+        </label>
+        <label>
+          Your Email
+          <input id="fan-email" type="email" placeholder="jane@example.com" required />
+        </label>
+        <label>
+          Notes / Request
+          <textarea id="booking-notes" rows="3" placeholder="Share your message or preferred date"></textarea>
+        </label>
+        <button type="submit">Submit Booking</button>
+        <div id="booking-msg" class="status-msg"></div>
+      </form>
+    </section>
+  </main>
 
   <script>
     const SUPABASE_URL = "https://qkmqreiicsuyfaoznloi.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_7wRyE3Se_qPSld23NqKKMg_wgQfBmpT";
-
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    async function loadData() {
-      const [{ data: celebs, error: cErr }, { data: tiers }, { data: payments }] = await Promise.all([
+    async function loadCatalog() {
+      const grid = document.getElementById("celebs-grid");
+      const celebSelect = document.getElementById("celeb-select");
+      const tierSelect = document.getElementById("tier-select");
+      const paymentSelect = document.getElementById("payment-select");
+
+      const [celebsRes, tiersRes, paymentsRes] = await Promise.all([
         sb.from("celebrities").select("*").eq("active", true).order("featured", { ascending: false }),
-        sb.from("interactions").select("*").eq("active", true),
-        sb.from("payment_methods").select("*").eq("enabled", true)
+        sb.from("interactions").select("*"),
+        sb.from("payment_methods").select("*")
       ]);
 
-      const grid = document.getElementById("celeb-grid");
-      if (cErr) {
-        grid.textContent = "Could not load celebrities: " + cErr.message;
-        return;
+      if (celebsRes.error) {
+        grid.innerHTML = `<div class="empty-state">Could not load celebrities: ${celebsRes.error.message}</div>`;
+      } else if (!celebsRes.data || celebsRes.data.length === 0) {
+        grid.innerHTML = `<div class="empty-state">No active celebrities yet. Add one in Admin Dashboard to showcase it here.</div>`;
+      } else {
+        grid.innerHTML = celebsRes.data.map(c => `
+          <article class="card">
+            ${c.avatar_url ? `<img class="avatar" src="${c.avatar_url}" alt="${c.name}" />` : `<div class="avatar"></div>`}
+            <span class="badge">${c.category || "Star"}${c.featured ? " · Featured" : ""}</span>
+            <h3 class="name">${c.name}</h3>
+            <p class="bio">${c.bio || "Available for fan bookings."}</p>
+          </article>
+        `).join("");
+
+        celebSelect.innerHTML = `<option value="">Select a celebrity</option>` +
+          celebsRes.data.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
       }
 
-      grid.innerHTML = (celebs || []).map(c => `
-        <div class="card">
-          ${c.avatar_url ? `<img src="${c.avatar_url}" alt="${c.name}" />` : ""}
-          <h3>${c.name}</h3>
-          <p>${c.category}</p>
-          <p>${c.bio || ""}</p>
-        </div>
-      `).join("") || "<p>No active celebrities yet.</p>";
+      if (!tiersRes.error && tiersRes.data) {
+        tierSelect.innerHTML = `<option value="">Select interaction tier</option>` +
+          tiersRes.data.map(t => `<option value="${t.id}">${t.name || t.title || t.id}</option>`).join("");
+      }
 
-      document.getElementById("celeb-select").innerHTML =
-        (celebs || []).map(c => `<option value="${c.id}">${c.name}</option>`).join("");
-
-      document.getElementById("tier-select").innerHTML =
-        (tiers || []).map(t => `<option value="${t.id}">${t.label} ($${(t.base_price_cents / 100).toFixed(2)})</option>`).join("");
-
-      document.getElementById("payment-select").innerHTML =
-        (payments || []).map(p => `<option value="${p.id}">${p.label}</option>`).join("");
+      if (!paymentsRes.error && paymentsRes.data) {
+        paymentSelect.innerHTML = `<option value="">Select payment method</option>` +
+          paymentsRes.data.map(p => `<option value="${p.id}">${p.name || p.label || p.id}</option>`).join("");
+      }
     }
 
     document.getElementById("booking-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const msg = document.getElementById("booking-msg");
-      msg.textContent = "Submitting...";
+      msg.textContent = "Submitting booking...";
 
       const payload = {
         celebrity_id: document.getElementById("celeb-select").value,
@@ -106,20 +343,22 @@
         payment_method_id: document.getElementById("payment-select").value,
         fan_name: document.getElementById("fan-name").value.trim(),
         fan_email: document.getElementById("fan-email").value.trim(),
-        notes: document.getElementById("notes").value.trim(),
+        notes: document.getElementById("booking-notes").value.trim(),
         status: "pending_verification"
       };
 
       const { error } = await sb.from("bookings").insert(payload);
       if (error) {
-        msg.textContent = "Error: " + error.message;
-      } else {
-        msg.textContent = "Booking submitted! Pending verification.";
-        e.target.reset();
+        msg.textContent = "Could not submit booking: " + error.message;
+        return;
       }
+
+      msg.textContent = "Booking submitted! We'll review and confirm shortly.";
+      e.target.reset();
     });
 
-    loadData();
+    loadCatalog();
   </script>
 </body>
 </html>
+
